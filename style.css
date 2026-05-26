@@ -43,7 +43,7 @@ html, body {
   gap: 16px;
   pointer-events: none;
   user-select: none;
-  z-index: 30;
+  z-index: 100;
 }
 
 #reset {

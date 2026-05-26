@@ -12,7 +12,7 @@ const playerXEl    = document.querySelector('.player[data-slot="X"]');
 const playerOEl    = document.querySelector('.player[data-slot="O"]');
 
 const PHASE = { PLACE: 'PLACE', MOVE: 'MOVE', ANIM: 'ANIM', OVER: 'OVER' };
-const MODE  = { SINGLE: 'SINGLE', TWO: 'TWO' };
+const MODE  = { SINGLE: 'SINGLE', TWO: 'TWO', DEMO: 'DEMO' };
 const ALL_MOVES = ["U","U'","D","D'","L","L'","R","R'","F","F'","B","B'"];
 
 const logic = new CubeLogic();
@@ -108,6 +108,7 @@ function clearPlayerAction(el) {
 }
 
 function isAiTurn() {
+  if (mode === MODE.DEMO) return true;
   return mode === MODE.SINGLE && active === 'O';
 }
 
@@ -122,9 +123,12 @@ function updateHUD() {
   if (mode === MODE.SINGLE) {
     setPlayerAvatar(playerXEl, 'human', 'You', 'X');
     setPlayerAvatar(playerOEl, 'robot', 'Computer', 'O');
+  } else if (mode === MODE.DEMO) {
+    setPlayerAvatar(playerXEl, 'robot', 'Demo AI', 'X');
+    setPlayerAvatar(playerOEl, 'robot', 'Demo AI', 'O');
   } else {
-    setPlayerAvatar(playerXEl, 'human', mode === MODE.TWO ? 'Player 1' : 'Player 1', 'X');
-    setPlayerAvatar(playerOEl, 'human', mode === MODE.TWO ? 'Player 2' : 'Player 2', 'O');
+    setPlayerAvatar(playerXEl, 'human', 'Player 1', 'X');
+    setPlayerAvatar(playerOEl, 'human', 'Player 2', 'O');
   }
 
   const gameRunning = mode !== null && phase !== PHASE.OVER;
@@ -255,6 +259,10 @@ let helpIdx = 0;
 let helpStepsCurrent = [];
 
 function openHelp() {
+  helpActive = true;
+  helpBtn.classList.add('active');
+  helpBtn.querySelector('span').textContent = 'Pause';
+  startDemo();
   helpStepsCurrent = HELP_STEPS.map(s => {
     if (s.requireVisible) {
       const el = document.querySelector(s.requireVisible);
@@ -265,11 +273,11 @@ function openHelp() {
     }
     return s;
   }).filter(Boolean);
-  if (helpStepsCurrent.length === 0) return;
+  if (helpStepsCurrent.length === 0) {
+    closeHelp();
+    return;
+  }
   helpIdx = 0;
-  helpActive = true;
-  helpBtn.classList.add('active');
-  helpBtn.querySelector('span').textContent = 'Pause';
   helpOverlay.hidden = false;
   showHelpStep(0);
 }
@@ -280,6 +288,44 @@ function closeHelp() {
   helpBtn.querySelector('span').textContent = 'Help';
   helpOverlay.hidden = true;
   clearTutorialTarget();
+  stopDemo();
+}
+
+function startDemo() {
+  gameToken++;
+  view.stopConfetti();
+  view.hideMovePreview();
+  view.clearWinHighlight();
+  logic.resetState();
+  view.resetVisuals();
+  mode = MODE.DEMO;
+  active = 'X';
+  bannerEl.hidden = true;
+  modalEl.hidden = true;
+  setPhase(PHASE.PLACE);
+  aiTurn();
+}
+
+function stopDemo() {
+  if (mode !== MODE.DEMO) return;
+  gameToken++;
+  view.stopConfetti();
+  view.hideMovePreview();
+  view.clearWinHighlight();
+  logic.resetState();
+  view.resetVisuals();
+  mode = null;
+  active = 'X';
+  bannerEl.hidden = true;
+  modalEl.hidden = false;
+  setPhase(PHASE.PLACE);
+}
+
+function scheduleDemoRestart(token) {
+  setTimeout(() => {
+    if (token !== gameToken || mode !== MODE.DEMO || !helpActive) return;
+    startDemo();
+  }, 2500);
 }
 
 function clearTutorialTarget() {
@@ -387,6 +433,7 @@ async function doMove(move) {
       if (token !== gameToken) return;
     }
     view.startConfetti();
+    if (mode === MODE.DEMO) scheduleDemoRestart(token);
     return;
   }
 
@@ -395,6 +442,7 @@ async function doMove(move) {
   if (logic.isFull()) {
     setPhase(PHASE.OVER);
     showBanner('Draw — cube is full');
+    if (mode === MODE.DEMO) scheduleDemoRestart(token);
     return;
   }
 
@@ -425,11 +473,12 @@ function placementWouldWin(stickerId, player) {
   return won;
 }
 
-function aiChoosePlacement() {
+function aiChoosePlacement(player) {
+  const opponent = player === 'X' ? 'O' : 'X';
   const candidates = emptyVisibleStickerIds();
   if (candidates.length === 0) return null;
-  for (const id of candidates) if (placementWouldWin(id, 'O')) return id;
-  for (const id of candidates) if (placementWouldWin(id, 'X')) return id;
+  for (const id of candidates) if (placementWouldWin(id, player)) return id;
+  for (const id of candidates) if (placementWouldWin(id, opponent)) return id;
   return candidates[Math.floor(Math.random() * candidates.length)];
 }
 
@@ -464,11 +513,12 @@ function moveLetsOpponentWin(move, opponent) {
   return opponentCanWin;
 }
 
-function aiChooseMove() {
-  for (const m of ALL_MOVES) if (moveWouldWinFor(m, 'O')) return m;
-  const noOppWin = ALL_MOVES.filter(m => !moveWouldWinFor(m, 'X'));
+function aiChooseMove(player) {
+  const opponent = player === 'X' ? 'O' : 'X';
+  for (const m of ALL_MOVES) if (moveWouldWinFor(m, player)) return m;
+  const noOppWin = ALL_MOVES.filter(m => !moveWouldWinFor(m, opponent));
   const pool1 = noOppWin.length > 0 ? noOppWin : ALL_MOVES;
-  const safe = pool1.filter(m => !moveLetsOpponentWin(m, 'X'));
+  const safe = pool1.filter(m => !moveLetsOpponentWin(m, opponent));
   const pool2 = safe.length > 0 ? safe : pool1;
   return pool2[Math.floor(Math.random() * pool2.length)];
 }
@@ -476,16 +526,17 @@ function aiChooseMove() {
 async function aiTurn() {
   if (!isAiTurn() || phase === PHASE.OVER) return;
   const token = gameToken;
+  const player = active;
   updateHUD();
   await sleep(550);
   if (token !== gameToken || !isAiTurn()) return;
-  const sid = aiChoosePlacement();
+  const sid = aiChoosePlacement(player);
   if (sid === null) return;
-  placeMark(sid, 'O');
+  placeMark(sid, player);
   setPhase(PHASE.MOVE);
   await sleep(550);
   if (token !== gameToken || !isAiTurn()) return;
-  const move = aiChooseMove();
+  const move = aiChooseMove(player);
   await doMove(move);
 }
 
@@ -504,6 +555,7 @@ function startGame(selectedMode) {
 }
 
 function resetGame() {
+  if (helpActive) closeHelp();
   gameToken++;
   view.stopConfetti();
   logic.resetState();
