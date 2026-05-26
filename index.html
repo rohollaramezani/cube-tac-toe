@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cube Tac Toe</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hint">Drag to inspect &middot; Click a sticker to place your mark</div>
+
+  <div id="hud">
+    <div id="turn">Player 1 (X) &mdash; place your mark</div>
+    <button id="reset">Reset game</button>
+  </div>
+
+  <div id="moves-panel"></div>
+
+  <div id="banner" hidden></div>
+
+  <div id="mode-modal">
+    <div class="modal-card">
+      <h2>Cube Tac Toe</h2>
+
+      <section class="picker" data-picker="cube">
+        <h3>Cube</h3>
+        <div class="picker-options">
+          <button data-value="classic" class="selected">Classic</button>
+          <button data-value="neon">Neon</button>
+          <button data-value="glass">Glass</button>
+        </div>
+      </section>
+
+      <section class="picker" data-picker="playground">
+        <h3>Environment</h3>
+        <div class="picker-options">
+          <button data-value="studio" class="selected">Studio</button>
+          <button data-value="cosmic">Cosmic</button>
+          <button data-value="sunset">Sunset</button>
+          <button data-value="arcade">Arcade</button>
+        </div>
+      </section>
+
+      <div class="start-row">
+        <button id="mode-single">1 Player <span>vs Computer</span></button>
+        <button id="mode-two">2 Players <span>local</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
