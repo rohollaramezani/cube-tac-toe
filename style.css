@@ -21,13 +21,13 @@ html, body {
 
 #hint {
   position: fixed;
-  top: 14px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
-  font-size: 12px;
+  font-size: 10px;
   letter-spacing: 0.6px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.4);
   pointer-events: none;
   user-select: none;
 }
@@ -69,6 +69,142 @@ html, body {
 #reset:hover { background: rgba(58, 24, 24, 0.9); border-color: rgba(170, 70, 70, 0.85); }
 #reset:active { transform: scale(0.96); }
 #reset svg { display: block; }
+
+.top-bar-left {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+}
+
+#help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: #f5f5f7;
+  background: rgba(16, 28, 42, 0.78);
+  border: 1px solid rgba(70, 110, 160, 0.6);
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: auto;
+  transition: background 120ms, border-color 120ms, transform 80ms;
+}
+
+#help:hover { background: rgba(24, 40, 62, 0.9); border-color: rgba(100, 150, 210, 0.85); }
+#help:active { transform: scale(0.96); }
+#help svg { display: block; }
+#help.active {
+  background: rgba(255, 210, 74, 0.18);
+  border-color: #ffd24a;
+  color: #ffd24a;
+}
+
+#help-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 80;
+  pointer-events: auto;
+}
+
+#help-overlay[hidden] { display: none; }
+
+.tutorial-target {
+  position: relative;
+  z-index: 90;
+  box-shadow: 0 0 0 3px #ffd24a, 0 0 24px 6px rgba(255, 210, 74, 0.55);
+  border-radius: 12px;
+  animation: tutorialPulse 1500ms ease-in-out infinite;
+}
+
+@keyframes tutorialPulse {
+  0%, 100% { box-shadow: 0 0 0 3px #ffd24a, 0 0 18px 4px rgba(255, 210, 74, 0.45); }
+  50%      { box-shadow: 0 0 0 3px #ffd24a, 0 0 30px 10px rgba(255, 210, 74, 0.7); }
+}
+
+#help-tooltip {
+  position: fixed;
+  z-index: 95;
+  width: 300px;
+  background: rgba(20, 20, 26, 0.95);
+  border: 1px solid rgba(255, 210, 74, 0.55);
+  border-radius: 12px;
+  padding: 16px 18px 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.7);
+  color: #f5f5f7;
+  transition: top 200ms, left 200ms;
+}
+
+#help-step-count {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(255, 210, 74, 0.85);
+  margin-bottom: 6px;
+}
+
+#help-title {
+  font-size: 16px;
+  font-weight: 800;
+  margin: 0 0 6px;
+  letter-spacing: 0.2px;
+}
+
+#help-body {
+  font-size: 13px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.78);
+  margin: 0 0 14px;
+}
+
+#help-controls {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+#help-controls button {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f5f5f7;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 6px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 120ms, border-color 120ms;
+}
+
+#help-controls button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.35);
+}
+
+#help-controls button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+#help-next {
+  background: rgba(255, 210, 74, 0.18) !important;
+  border-color: #ffd24a !important;
+  color: #ffd24a !important;
+}
+
+#help-close {
+  background: rgba(120, 40, 40, 0.4) !important;
+  border-color: rgba(180, 60, 60, 0.7) !important;
+}
 
 #players {
   display: flex;

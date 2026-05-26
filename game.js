@@ -181,6 +181,7 @@ function triggerIdleNudge() {
 }
 
 setInterval(() => {
+  if (helpActive) return;
   if (mode === null || phase === PHASE.OVER || phase === PHASE.ANIM) return;
   if (isAiTurn()) return;
   if (performance.now() - lastActionTime > IDLE_NUDGE_MS) {
@@ -188,6 +189,170 @@ setInterval(() => {
     triggerIdleNudge();
   }
 }, 1000);
+
+const HELP_STEPS = [
+  {
+    selector: null,
+    title: 'Welcome to Cube Tac Toe',
+    body: 'Tic-tac-toe played on the six faces of a 3×3×3 Rubik\'s cube. Each turn you place a mark, then rotate one face. Get three of your mark in a row on ANY face to win — even faces that aren\'t currently visible.',
+  },
+  {
+    selector: '#scene',
+    title: 'The Cube',
+    body: 'This is the playing field. Click and drag the background to orbit the camera. Stickers on the visible faces are where you\'ll place marks. Rotations shuffle stickers across faces — that\'s what makes this harder than flat tic-tac-toe.',
+  },
+  {
+    selector: '#mode-modal',
+    title: 'Pick Your Style',
+    body: 'Choose a cube look (Classic / Neon / Glass), an environment (Studio / Cosmic / Sunset / Arcade), and your mode. Selections preview live on the cube. Click 1 Player to face the AI, or 2 Players to share the screen.',
+    requireVisible: '#mode-modal',
+  },
+  {
+    selector: '#players',
+    title: 'Players & Turns',
+    body: 'Two avatars show who is playing. The active player is enlarged and outlined yellow; the other dims. In 1-Player mode the right avatar is a robot — that\'s the AI.',
+  },
+  {
+    selector: '#players .player.active',
+    title: 'What To Do Now',
+    body: 'The icon under the active player tells you the next action. Target = place a mark on a sticker. Circular arrow = rotate a face. Spinner = an action is animating or the AI is thinking. If you stall 15 seconds, the cube shakes and the icon pulses to nudge you.',
+    fallback: { selector: '#players', title: 'What To Do Now', body: 'Once the game starts, the icon under the active player tells you the next action. Target = place a mark. Circular arrow = rotate a face. Spinner = an action is in progress.' },
+  },
+  {
+    selector: '#moves-panel',
+    title: 'Rotate the Cube',
+    body: 'After placing a mark, rotate one of the six faces. Each face has two buttons (clockwise and counter-clockwise). The mini-cube icon shows which face will turn and which way.',
+  },
+  {
+    selector: '.move-buttons button',
+    title: 'Hover Preview',
+    body: 'Move your mouse over a rotation button without clicking. The nine stickers on that face glow bright yellow on the actual cube, and four straight arrows appear at the edges showing the rotation direction. Plan before you click.',
+  },
+  {
+    selector: '.top-bar-left',
+    title: 'Reset & Help',
+    body: 'Reset (red) starts a new game and reopens the picker. Help (blue) opens this tour any time. While the tour is open, Help becomes Pause — click it or hit Esc to exit.',
+  },
+  {
+    selector: null,
+    title: 'Winning',
+    body: 'Three of your mark in a row on any single face wins. The cube rotates so the winning face is square-on to the camera, the three stickers glow with a red rod, and confetti celebrates. The win is checked AFTER your rotation, so a careless rotation can create — or break — a winning line.',
+  },
+];
+
+const helpBtn       = document.getElementById('help');
+const helpOverlay   = document.getElementById('help-overlay');
+const helpTooltip   = document.getElementById('help-tooltip');
+const helpTitleEl   = document.getElementById('help-title');
+const helpBodyEl    = document.getElementById('help-body');
+const helpStepCount = document.getElementById('help-step-count');
+const helpPrevEl    = document.getElementById('help-prev');
+const helpNextEl    = document.getElementById('help-next');
+const helpCloseEl   = document.getElementById('help-close');
+
+let helpActive = false;
+let helpIdx = 0;
+let helpStepsCurrent = [];
+
+function openHelp() {
+  helpStepsCurrent = HELP_STEPS.map(s => {
+    if (s.requireVisible) {
+      const el = document.querySelector(s.requireVisible);
+      if (!el || el.hidden) return null;
+    }
+    if (s.selector && !document.querySelector(s.selector)) {
+      return s.fallback || null;
+    }
+    return s;
+  }).filter(Boolean);
+  if (helpStepsCurrent.length === 0) return;
+  helpIdx = 0;
+  helpActive = true;
+  helpBtn.classList.add('active');
+  helpBtn.querySelector('span').textContent = 'Pause';
+  helpOverlay.hidden = false;
+  showHelpStep(0);
+}
+
+function closeHelp() {
+  helpActive = false;
+  helpBtn.classList.remove('active');
+  helpBtn.querySelector('span').textContent = 'Help';
+  helpOverlay.hidden = true;
+  clearTutorialTarget();
+}
+
+function clearTutorialTarget() {
+  document.querySelectorAll('.tutorial-target').forEach(el => el.classList.remove('tutorial-target'));
+}
+
+function showHelpStep(idx) {
+  clearTutorialTarget();
+  const step = helpStepsCurrent[idx];
+  if (!step) return;
+  helpStepCount.textContent = `Step ${idx + 1} of ${helpStepsCurrent.length}`;
+  helpTitleEl.textContent = step.title;
+  helpBodyEl.textContent = step.body;
+  helpPrevEl.disabled = idx === 0;
+  helpNextEl.textContent = idx === helpStepsCurrent.length - 1 ? 'Finish' : 'Next';
+  let targetEl = null;
+  if (step.selector) {
+    targetEl = document.querySelector(step.selector);
+    if (targetEl) targetEl.classList.add('tutorial-target');
+  }
+  positionHelpTooltip(targetEl);
+}
+
+function positionHelpTooltip(targetEl) {
+  const tip = helpTooltip;
+  tip.style.visibility = 'hidden';
+  tip.style.left = '0px';
+  tip.style.top = '0px';
+  const tipW = tip.offsetWidth || 300;
+  const tipH = tip.offsetHeight || 200;
+  const margin = 16;
+  let left, top;
+  if (!targetEl) {
+    left = (window.innerWidth - tipW) / 2;
+    top  = (window.innerHeight - tipH) / 2;
+  } else {
+    const r = targetEl.getBoundingClientRect();
+    left = r.right + margin;
+    top  = r.top + r.height / 2 - tipH / 2;
+    if (left + tipW > window.innerWidth - margin) left = r.left - tipW - margin;
+    if (left < margin) {
+      left = Math.min(Math.max(margin, r.left + r.width / 2 - tipW / 2), window.innerWidth - tipW - margin);
+      top  = r.bottom + margin;
+      if (top + tipH > window.innerHeight - margin) top = Math.max(margin, r.top - tipH - margin);
+    }
+    top = Math.max(margin, Math.min(window.innerHeight - tipH - margin, top));
+  }
+  tip.style.left = `${left}px`;
+  tip.style.top = `${top}px`;
+  tip.style.visibility = 'visible';
+}
+
+helpBtn.addEventListener('click', () => {
+  if (helpActive) closeHelp();
+  else openHelp();
+});
+helpPrevEl.addEventListener('click', () => {
+  if (helpIdx > 0) { helpIdx--; showHelpStep(helpIdx); }
+});
+helpNextEl.addEventListener('click', () => {
+  if (helpIdx < helpStepsCurrent.length - 1) { helpIdx++; showHelpStep(helpIdx); }
+  else closeHelp();
+});
+helpCloseEl.addEventListener('click', closeHelp);
+helpOverlay.addEventListener('click', e => {
+  if (e.target === helpOverlay) closeHelp();
+});
+window.addEventListener('resize', () => {
+  if (!helpActive) return;
+  const step = helpStepsCurrent[helpIdx];
+  const target = step?.selector ? document.querySelector(step.selector) : null;
+  positionHelpTooltip(target);
+});
 
 function placeMark(stickerId, player) {
   const sticker = logic.stickers[stickerId];
@@ -419,8 +584,9 @@ modalEl.addEventListener('click', e => {
 });
 
 window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && helpActive) { closeHelp(); return; }
   if (e.key === 'r' || e.key === 'R') {
-    if (!e.ctrlKey && !e.metaKey && !e.altKey) resetGame();
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !helpActive) resetGame();
   }
 });
 
