@@ -715,6 +715,34 @@ export class CubeView {
     this._confetti.stop();
   }
 
+  shakeCube() {
+    if (this._shaking || this.animating) return;
+    this._shaking = true;
+    const cubies = this.logic.cubies.map(c => this.cubieMeshes[c.id]);
+    const orig = cubies.map(m => m.position.clone());
+    const duration = 550;
+    const start = performance.now();
+    const tmp = new THREE.Vector3();
+    const tick = () => {
+      const elapsed = performance.now() - start;
+      const t = elapsed / duration;
+      if (t >= 1) {
+        for (let i = 0; i < cubies.length; i++) cubies[i].position.copy(orig[i]);
+        this._shaking = false;
+        return;
+      }
+      const decay = 1 - t;
+      const ampX = 0.07 * decay;
+      const ampY = 0.04 * decay;
+      const phaseX = elapsed * 0.06;
+      const phaseY = elapsed * 0.045;
+      tmp.set(Math.sin(phaseX) * ampX, Math.sin(phaseY) * ampY, 0);
+      for (let i = 0; i < cubies.length; i++) cubies[i].position.copy(orig[i]).add(tmp);
+      requestAnimationFrame(tick);
+    };
+    tick();
+  }
+
   _resize() {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;

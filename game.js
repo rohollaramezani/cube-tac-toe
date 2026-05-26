@@ -2,13 +2,14 @@ import { CubeLogic } from './cube.js';
 import { CubeView } from './render.js';
 
 const canvas       = document.getElementById('scene');
-const turnEl       = document.getElementById('turn');
 const movesEl      = document.getElementById('moves-panel');
 const bannerEl     = document.getElementById('banner');
 const resetEl      = document.getElementById('reset');
 const modalEl      = document.getElementById('mode-modal');
 const modeSingleEl = document.getElementById('mode-single');
 const modeTwoEl    = document.getElementById('mode-two');
+const playerXEl    = document.querySelector('.player[data-slot="X"]');
+const playerOEl    = document.querySelector('.player[data-slot="O"]');
 
 const PHASE = { PLACE: 'PLACE', MOVE: 'MOVE', ANIM: 'ANIM', OVER: 'OVER' };
 const MODE  = { SINGLE: 'SINGLE', TWO: 'TWO' };
@@ -86,6 +87,26 @@ function buildMovesPanel() {
 
 buildMovesPanel();
 
+const ICON_HUMAN = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-7 9.5c0-3.6 3.1-6 7-6s7 2.4 7 6v0.5H5V21z"/></svg>`;
+const ICON_ROBOT = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v2M7 7h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm2 4a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zm6 0a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM9 15h6v1.5H9z" fill-rule="evenodd"/></svg>`;
+const ICON_PLACE = `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="1.6"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg>`;
+const ICON_ROTATE = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M11 1.5L13.5 4 10.5 5"  stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_SPINNER = `<svg viewBox="0 0 16 16" aria-hidden="true" class="spinning"><path d="M13 8a5 5 0 1 1-5-5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>`;
+
+function setPlayerAvatar(el, kind, name, mark) {
+  el.querySelector('.player-avatar').innerHTML = kind === 'robot' ? ICON_ROBOT : ICON_HUMAN;
+  el.querySelector('.player-avatar').setAttribute('data-mark', mark);
+  el.querySelector('.player-name').textContent = name;
+}
+
+function setPlayerAction(el, actionSvg) {
+  el.querySelector('.player-action').innerHTML = actionSvg;
+}
+
+function clearPlayerAction(el) {
+  el.querySelector('.player-action').innerHTML = '';
+}
+
 function isAiTurn() {
   return mode === MODE.SINGLE && active === 'O';
 }
@@ -98,13 +119,33 @@ function playerName(p) {
 }
 
 function updateHUD() {
-  if (phase === PHASE.OVER) return;
-  let action;
-  if (isAiTurn() && phase !== PHASE.ANIM) action = 'thinking…';
-  else if (phase === PHASE.PLACE) action = 'place your mark on an empty sticker';
-  else if (phase === PHASE.MOVE) action = 'choose a face turn below';
-  else action = 'rotating…';
-  turnEl.textContent = `${playerName(active)} — ${action}`;
+  if (mode === MODE.SINGLE) {
+    setPlayerAvatar(playerXEl, 'human', 'You', 'X');
+    setPlayerAvatar(playerOEl, 'robot', 'Computer', 'O');
+  } else {
+    setPlayerAvatar(playerXEl, 'human', mode === MODE.TWO ? 'Player 1' : 'Player 1', 'X');
+    setPlayerAvatar(playerOEl, 'human', mode === MODE.TWO ? 'Player 2' : 'Player 2', 'O');
+  }
+
+  const gameRunning = mode !== null && phase !== PHASE.OVER;
+  playerXEl.classList.toggle('active', gameRunning && active === 'X');
+  playerOEl.classList.toggle('active', gameRunning && active === 'O');
+
+  const activeEl = active === 'X' ? playerXEl : playerOEl;
+  const inactiveEl = active === 'X' ? playerOEl : playerXEl;
+  clearPlayerAction(inactiveEl);
+
+  if (!gameRunning) {
+    clearPlayerAction(activeEl);
+  } else if (isAiTurn() && phase !== PHASE.ANIM) {
+    setPlayerAction(activeEl, ICON_SPINNER);
+  } else if (phase === PHASE.PLACE) {
+    setPlayerAction(activeEl, ICON_PLACE);
+  } else if (phase === PHASE.MOVE) {
+    setPlayerAction(activeEl, ICON_ROTATE);
+  } else {
+    setPlayerAction(activeEl, ICON_SPINNER);
+  }
 
   for (const btn of movesEl.querySelectorAll('button')) {
     btn.disabled = phase !== PHASE.MOVE || isAiTurn();
@@ -118,8 +159,35 @@ function showBanner(text) {
 
 function setPhase(p) {
   phase = p;
+  resetIdleTimer();
   updateHUD();
 }
+
+const IDLE_NUDGE_MS = 15000;
+let lastActionTime = performance.now();
+
+function resetIdleTimer() {
+  lastActionTime = performance.now();
+}
+
+function triggerIdleNudge() {
+  view.shakeCube();
+  const activeEl = active === 'X' ? playerXEl : playerOEl;
+  const svg = activeEl.querySelector('.player-action svg');
+  if (svg && !svg.classList.contains('spinning')) {
+    svg.classList.add('nudging');
+    setTimeout(() => svg.classList.remove('nudging'), 2500);
+  }
+}
+
+setInterval(() => {
+  if (mode === null || phase === PHASE.OVER || phase === PHASE.ANIM) return;
+  if (isAiTurn()) return;
+  if (performance.now() - lastActionTime > IDLE_NUDGE_MS) {
+    lastActionTime = performance.now();
+    triggerIdleNudge();
+  }
+}, 1000);
 
 function placeMark(stickerId, player) {
   const sticker = logic.stickers[stickerId];
@@ -148,7 +216,6 @@ async function doMove(move) {
     setPhase(PHASE.OVER);
     const winLines = logic.findWinningLines().filter(w => w.mark === winner);
     view.highlightWinningLines(winLines);
-    turnEl.textContent = `${playerName(winner)} wins!`;
     showBanner(`${playerName(winner)} wins!`);
     if (winLines.length > 0) {
       await view.presentWinningFace(winLines[0].face);
@@ -162,7 +229,6 @@ async function doMove(move) {
 
   if (logic.isFull()) {
     setPhase(PHASE.OVER);
-    turnEl.textContent = 'Cube full — draw';
     showBanner('Draw — cube is full');
     return;
   }
