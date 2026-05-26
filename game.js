@@ -257,11 +257,13 @@ const helpCloseEl   = document.getElementById('help-close');
 let helpActive = false;
 let helpIdx = 0;
 let helpStepsCurrent = [];
+let cameraSnapshot = null;
 
 function openHelp() {
   helpActive = true;
   helpBtn.classList.add('active');
   helpBtn.querySelector('span').textContent = 'Pause';
+  cameraSnapshot = view.snapshotCamera();
   startDemo();
   helpStepsCurrent = HELP_STEPS.map(s => {
     if (s.requireVisible) {
@@ -314,6 +316,10 @@ function stopDemo() {
   view.clearWinHighlight();
   logic.resetState();
   view.resetVisuals();
+  if (cameraSnapshot) {
+    view.restoreCamera(cameraSnapshot);
+    cameraSnapshot = null;
+  }
   mode = null;
   active = 'X';
   bannerEl.hidden = true;
@@ -523,18 +529,45 @@ function aiChooseMove(player) {
   return pool2[Math.floor(Math.random() * pool2.length)];
 }
 
+function stickerFace(stickerId) {
+  const sticker = logic.stickers[stickerId];
+  const cubie = logic.cubies[sticker.cubieId];
+  const n = sticker.localNormal.clone().applyQuaternion(cubie.quaternion);
+  n.set(Math.round(n.x), Math.round(n.y), Math.round(n.z));
+  if (n.x ===  1) return 'R';
+  if (n.x === -1) return 'L';
+  if (n.y ===  1) return 'U';
+  if (n.y === -1) return 'D';
+  if (n.z ===  1) return 'F';
+  if (n.z === -1) return 'B';
+  return null;
+}
+
 async function aiTurn() {
   if (!isAiTurn() || phase === PHASE.OVER) return;
   const token = gameToken;
   const player = active;
+  const isDemo = mode === MODE.DEMO;
   updateHUD();
-  await sleep(550);
+  await sleep(isDemo ? 1000 : 550);
   if (token !== gameToken || !isAiTurn()) return;
   const sid = aiChoosePlacement(player);
   if (sid === null) return;
+
+  if (isDemo) {
+    const face = stickerFace(sid);
+    if (face) {
+      const targetPos = view.cameraPositionForFace(face);
+      await view.animateCameraTo(targetPos, 1000);
+      if (token !== gameToken || !isAiTurn()) return;
+      await sleep(700);
+      if (token !== gameToken || !isAiTurn()) return;
+    }
+  }
+
   placeMark(sid, player);
   setPhase(PHASE.MOVE);
-  await sleep(550);
+  await sleep(isDemo ? 1100 : 550);
   if (token !== gameToken || !isAiTurn()) return;
   const move = aiChooseMove(player);
   await doMove(move);

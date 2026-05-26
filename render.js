@@ -715,6 +715,54 @@ export class CubeView {
     this._confetti.stop();
   }
 
+  snapshotCamera() {
+    return {
+      pos: this.camera.position.clone(),
+      target: this.controls.target.clone(),
+    };
+  }
+
+  restoreCamera(snap, animate = false) {
+    if (animate) return this.animateCameraTo(snap.pos, 700, snap.target);
+    this.camera.position.copy(snap.pos);
+    this.controls.target.copy(snap.target);
+    this.camera.lookAt(snap.target);
+    this.controls.update();
+    return Promise.resolve();
+  }
+
+  cameraPositionForFace(face) {
+    const axis = FACE_AXIS[face].clone();
+    const distance = this.camera.position.length();
+    return axis.multiplyScalar(distance);
+  }
+
+  animateCameraTo(targetPos, duration = 800, targetLookAt = null) {
+    return new Promise(resolve => {
+      this.controls.enabled = false;
+      const startPos = this.camera.position.clone();
+      const lookAt = targetLookAt ? targetLookAt.clone() : this.controls.target.clone();
+      const t0 = performance.now();
+      const tick = () => {
+        const t = Math.min(1, (performance.now() - t0) / duration);
+        const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        this.camera.position.lerpVectors(startPos, targetPos, e);
+        this.camera.lookAt(lookAt);
+        if (t < 1) {
+          requestAnimationFrame(tick);
+        } else {
+          this.camera.position.copy(targetPos);
+          this.camera.lookAt(lookAt);
+          this.controls.target.copy(lookAt);
+          this.controls.update();
+          this.controls.enabled = true;
+          resolve();
+        }
+      };
+      tick();
+    });
+  }
+
   shakeCube() {
     if (this._shaking || this.animating) return;
     this._shaking = true;
